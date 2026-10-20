@@ -10,7 +10,7 @@ export default function SheetView({ events, onEdit, onAdd, theme, onRefresh, ref
 
   const PRINT_TITLES = {
     purokalusugan: "PuroKalusugan",
-    nip: "LIGTAS TIGDAS",
+    nip: "NIP",
     ncd: "VIA and CBE",
     rhuactivities: "RHU ACTIVITIES",
     medic: "MEDIC SUPPORT",

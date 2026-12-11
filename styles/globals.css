@@ -26,6 +26,20 @@ a{color:inherit;text-decoration:none}
 .leg{display:flex;align-items:center;gap:9px;width:100%;padding:5px 10px;border:0;background:none;border-radius:6px;color:var(--mute);font-size:13px;text-align:left}
 .leg:hover{background:var(--sub)}.leg.on{background:var(--brand-soft);color:var(--ink);font-weight:600}
 .dot{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+.brgy-filter{position:relative;padding:0 2px}
+.brgy-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:7px 10px;border:1px solid var(--line);background:var(--surface);border-radius:8px;color:var(--mute);font-size:13px;font-weight:500}
+.brgy-btn:hover{background:var(--sub);color:var(--ink)}
+.brgy-btn-txt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.brgy-caret{font-size:11px;color:var(--faint)}
+.brgy-pop{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;max-height:260px;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px}
+.brgy-grp{font-size:11px;font-weight:600;color:var(--faint);padding:6px 8px 2px;text-transform:uppercase;letter-spacing:.05em}
+.brgy-opt{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:6px;color:var(--mute);font-size:13px;cursor:pointer}
+.brgy-opt:hover{background:var(--sub);color:var(--ink)}
+.brgy-opt.on{background:var(--brand-soft);color:var(--ink);font-weight:600}
+.brgy-opt input{accent-color:var(--brand);margin:0;flex-shrink:0}
+.brgy-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brgy-clear{width:100%;text-align:left;padding:6px 8px;border:0;background:none;color:#d83a52;border-radius:6px;font-size:12px;font-weight:600}
+.brgy-clear:hover{background:var(--sub)}
 .side-foot{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-top:1px solid var(--line);color:var(--mute);font-size:13px}
 .pill{font-size:11px;font-weight:700;background:var(--brand-soft);color:var(--brand);border-radius:6px;padding:2px 8px}
 

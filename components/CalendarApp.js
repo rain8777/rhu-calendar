@@ -56,8 +56,19 @@ export default function CalendarApp({ readOnly = false }) {
   const [theme, setTheme] = useState("light");
   const [menu, setMenu] = useState(false);
   const [q, setQ] = useState("");
-  const [brgy, setBrgy] = useState("");
+  const [brgyFilters, setBrgyFilters] = useState([]);
+  const [brgyOpen, setBrgyOpen] = useState(false);
+  const brgyPopRef = useRef(null);
   const [sig, setSig] = useState([]);
+
+  useEffect(() => {
+    if (!brgyOpen) return;
+    const onDown = (e) => {
+      if (brgyPopRef.current && !brgyPopRef.current.contains(e.target)) setBrgyOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [brgyOpen]);
 
   useEffect(() => { document.body.className = theme; }, [theme]);
   useEffect(() => {
@@ -157,13 +168,16 @@ export default function CalendarApp({ readOnly = false }) {
     const s = q.trim().toLowerCase();
     return events.filter((e) => {
       const m = meta(e);
-      if (brgy && (isAct ? m.barangay : e.team) !== brgy) return false;
+      if (brgyFilters.length > 0) {
+        const evBrgy = isAct ? m.barangay : e.team;
+        if (!brgyFilters.includes(evBrgy)) return false;
+      }
       if (!s) return true;
       if (isPersonnel) { const p = parsePersonnel(e.details); return [e.venue, e.team, p.position, p.text].some((v) => (v || "").toLowerCase().includes(s)); } // PERSONNEL-TRACKER
       const bn = isAct ? (m.barangay ? getTeamName(m.barangay, barangays) : "") : getTeamName(e.team, teams);
       return [e.venue, m.text, m.venue, bn, m.duty, ...(m.names || [])].some((v) => (v || "").toLowerCase().includes(s));
     });
-  }, [events, q, brgy, teams, barangays, isAct, isPersonnel, meta]);
+  }, [events, q, brgyFilters, teams, barangays, isAct, isPersonnel, meta]);
   const shownX = useMemo(() => (isPersonnel ? expandPersonnel(shown) : shown), [shown, isPersonnel]); // PERSONNEL-TRACKER: one item per day for from–to entries
   const byDate = useMemo(() => {
     const m = {};
@@ -394,11 +408,16 @@ export default function CalendarApp({ readOnly = false }) {
 
   const selEvents = sel ? byDate[sel] || [] : [];
   const stamp = pending ? "Loading…" : updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Refresh";
-  const legend = (list) => list.map((t) => (
-    <button key={t.id} className={`leg${brgy === t.id ? " on" : ""}`} onClick={() => setBrgy(brgy === t.id ? "" : t.id)}>
-      <span className="dot" style={{ background: getTeamColor(t.id) }} />{t.name}
-    </button>
-  ));
+  const brgyOptions = (list) => list.map((t) => {
+    const on = brgyFilters.includes(t.id);
+    return (
+      <label key={t.id} className={`brgy-opt${on ? " on" : ""}`}>
+        <input type="checkbox" checked={on} onChange={() => setBrgyFilters((prev) => (prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id]))} />
+        <span className="dot" style={{ background: getTeamColor(t.id) }} />
+        <span className="brgy-name">{t.name}</span>
+      </label>
+    );
+  });
   const pNames = useMemo(() => personnelNames(byProgram.personnel || []), [byProgram.personnel]); // PERSONNEL-TRACKER
   const pPositions = useMemo(() => personnelPositions(byProgram.personnel || []), [byProgram.personnel]); // PERSONNEL-TRACKER
   const pPosMap = useMemo(() => positionByName(byProgram.personnel || []), [byProgram.personnel]); // PERSONNEL-TRACKER
@@ -422,14 +441,40 @@ export default function CalendarApp({ readOnly = false }) {
             {PROGRAMS.map((p) => {
               const Ic = ICONS[p.icon] || I.HospitalIcon;
               return (
-                <button key={p.id} className={`board${p.id === programId ? " on" : ""}`} onClick={() => { setProgramId(p.id); setSel(null); setBrgy(""); setQ(""); setMenu(false); }}>
+                <button key={p.id} className={`board${p.id === programId ? " on" : ""}`} onClick={() => { setProgramId(p.id); setSel(null); setBrgyFilters([]); setBrgyOpen(false); setQ(""); setMenu(false); }}>
                   <Ic size={18} /><span className="t">{p.label}</span>{byProgram[p.id] && <em>{byProgram[p.id].length}</em>}
                 </button>
               );
             })}
-            {view !== "table" && !isPersonnel && (!isAct || barangays.length > 0) && <>
+            {view !== "table" && !isPersonnel && <>
               <h4>Filter by barangay</h4>
-              {program.northTeams ? <><h4 style={{ paddingTop: 2 }}>North</h4>{legend(program.northTeams)}<h4>South</h4>{legend(program.southTeams)}</> : legend(isAct ? barangays : teams)}
+              <div className="brgy-filter" ref={brgyPopRef}>
+                <button className="brgy-btn" onClick={() => setBrgyOpen((o) => !o)}>
+                  <span className="brgy-btn-txt">
+                    {brgyFilters.length === 0
+                      ? "All barangays"
+                      : brgyFilters.length === 1
+                      ? getTeamName(brgyFilters[0], isAct ? barangays : teams)
+                      : `${brgyFilters.length} barangays`}
+                  </span>
+                  <span className="brgy-caret">▾</span>
+                </button>
+                {brgyOpen && (
+                  <div className="brgy-pop">
+                    {program.northTeams ? (
+                      <>
+                        <div className="brgy-grp">North</div>
+                        {brgyOptions(program.northTeams)}
+                        <div className="brgy-grp">South</div>
+                        {brgyOptions(program.southTeams)}
+                      </>
+                    ) : brgyOptions(isAct ? barangays : teams)}
+                    {brgyFilters.length > 0 && (
+                      <button className="brgy-clear" onClick={() => setBrgyFilters([])}>Clear</button>
+                    )}
+                  </div>
+                )}
+              </div>
             </>}
           </div>
           <div className="side-foot"><span>{theme === "dark" ? "Dark mode" : "Light mode"}</span>
@@ -455,7 +500,7 @@ export default function CalendarApp({ readOnly = false }) {
               <button className="hb icon" onClick={() => step(1)} aria-label="Next"><I.ChevronRightIcon size={16} /></button>
               <button className="hb" onClick={() => { setCursor(new Date()); setSel(null); }}>Today</button>
               <h2>{title()}</h2>
-              {brgy && <button className="chipf" onClick={() => setBrgy("")}>{getTeamName(brgy, isAct ? barangays : teams)} <I.CloseIcon size={12} /></button>}
+              {brgyFilters.length > 0 && <button className="chipf" onClick={() => setBrgyFilters([])}>{brgyFilters.length === 1 ? getTeamName(brgyFilters[0], isAct ? barangays : teams) : `${brgyFilters.length} barangays`} <I.CloseIcon size={12} /></button>}
               <span className="sp" />
               <span style={{ color: "var(--mute)" }}>{rangeCount} {range[2]}</span>
               <label className="search"><I.SearchIcon size={14} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search schedules" /></label>

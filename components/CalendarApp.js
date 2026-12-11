@@ -152,6 +152,7 @@ export default function CalendarApp({ readOnly = false }) {
       if (r.days > 1) out.push({ t: formatRange(r.start, r.end), k: "" });
       return out;
     }
+    if (programId === "nip") { const m = meta(ev); const arr = [ev.venue ? getTeamName(ev.team, teams) : "", m.venue].filter(Boolean); return arr.filter((t, i) => arr.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i).map((t) => ({ t, k: "" })); }
     if (!isAct) return [];
     const m = meta(ev), where = [m.venue, bName(ev)].filter(Boolean).join(" · "), out = [];
     if (isMedic && m.duty) out.push({ t: m.duty, k: "du" });
@@ -161,7 +162,7 @@ export default function CalendarApp({ readOnly = false }) {
   };
   const sub = (ev) => subs(ev).map((x) => x.t).join(" — ");
   const teamName = (ev) => getTeamName(ev.team, teams);
-  const label = (ev) => (isPersonnel ? (ev.venue || "").trim() || "Unnamed" : programId === "nip" ? teamName(ev) : isMedic ? ev.venue || "Medic support" : isAct ? ev.venue || bName(ev) || "Untitled activity" : ev.venue || teamName(ev)); // PERSONNEL-TRACKER
+  const label = (ev) => (isPersonnel ? (ev.venue || "").trim() || "Unnamed" : programId === "nip" ? (ev.venue || teamName(ev)) : isMedic ? ev.venue || "Medic support" : isAct ? ev.venue || bName(ev) || "Untitled activity" : ev.venue || teamName(ev)); // PERSONNEL-TRACKER
   const colorOf = (ev) => ev.color || (isPersonnel ? personnelColor(ev.team) : isMedic ? getMedicColor(ev.venue) : getTeamColor(ev.team)); // PERSONNEL-TRACKER
 
   const shown = useMemo(() => {
@@ -242,7 +243,7 @@ export default function CalendarApp({ readOnly = false }) {
         <b>{label(ev)}</b>
         {isAct || isPersonnel
           ? lines.map((x, i) => <small key={i} className={x.k}>{x.t}</small>)
-          : <>{teams.length > 0 && ev.venue && <small>{teamName(ev)}</small>}{m.venue && <small>{m.venue}</small>}</>}
+          : <>{teams.length > 0 && ev.venue && label(ev) !== teamName(ev) && <small>{teamName(ev)}</small>}{m.venue && m.venue.toLowerCase() !== (ev.venue ? teamName(ev) : "").toLowerCase() && <small>{m.venue}</small>}</>}
         {m.text && <p>{m.text}</p>}
       </button>
     );

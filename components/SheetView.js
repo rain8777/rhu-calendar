@@ -1,5 +1,5 @@
 import { parseMeta } from "../lib/meta";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { getTeamColor, getTeamName, getMedicColor, MEDIC_TYPES } from "../lib/constants";
 import { SearchIcon, CloseIcon, RefreshIcon, PrinterIcon, DownloadIcon } from "./Icons";
 
@@ -24,9 +24,20 @@ export default function SheetView({ events, onEdit, onAdd, theme, onRefresh, ref
   const [filterYear,     setFilterYear]     = useState("");
   const [filterMonth,    setFilterMonth]    = useState("");
   const [filterActivity, setFilterActivity] = useState("");
-  const [filterBarangay, setFilterBarangay] = useState("");
+  const [filterBarangays, setFilterBarangays] = useState([]);
+  const [brgyOpen,       setBrgyOpen]       = useState(false);
+  const brgyRef = useRef(null);
   const [filterDetails,  setFilterDetails]  = useState("");
   const [filterName,     setFilterName]     = useState("");
+
+  useEffect(() => {
+    if (!brgyOpen) return;
+    const onDown = (e) => {
+      if (brgyRef.current && !brgyRef.current.contains(e.target)) setBrgyOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [brgyOpen]);
 
   // When the table is wider than its space (small laptop / tablet), let it scroll sideways. On wide screens it stays
   // un-boxed so the header row can stay pinned while the page scrolls.
@@ -51,15 +62,18 @@ export default function SheetView({ events, onEdit, onAdd, theme, onRefresh, ref
         if (filterYear && evDate.slice(0,4) !== filterYear) return false;
         if (filterMonth && evDate.slice(5,7) !== filterMonth) return false;
         if (filterActivity && (isMedic ? ev.venue !== filterActivity : !ev.venue?.toLowerCase().includes(filterActivity.toLowerCase()))) return false;
-        if (filterBarangay && (teams.length > 0 ? ev.team : parseMeta(ev.details).barangay) !== filterBarangay) return false;
+        if (filterBarangays.length > 0) {
+          const evBrgy = teams.length > 0 ? ev.team : parseMeta(ev.details).barangay;
+          if (!filterBarangays.includes(evBrgy)) return false;
+        }
         if (filterName && !parseMeta(ev.details).names.join(" ").toLowerCase().includes(filterName.toLowerCase())) return false;
         if (filterDetails && !ev.details?.toLowerCase().includes(filterDetails.toLowerCase())) return false;
         return true;
       })
       .sort((a, b) => a.date.localeCompare(b.date));
-  }, [events, filterDateFrom, filterDateTo, filterYear, filterMonth, filterActivity, filterBarangay, filterDetails, filterName, isMedic, teams]);
+  }, [events, filterDateFrom, filterDateTo, filterYear, filterMonth, filterActivity, filterBarangays, filterDetails, filterName, isMedic, teams]);
 
-  const hasFilters = filterDateFrom || filterDateTo || filterYear || filterMonth || filterActivity || filterBarangay || filterDetails || filterName;
+  const hasFilters = filterDateFrom || filterDateTo || filterYear || filterMonth || filterActivity || filterBarangays.length > 0 || filterDetails || filterName;
 
   function clearFilters() {
     setFilterDateFrom("");
@@ -67,7 +81,7 @@ export default function SheetView({ events, onEdit, onAdd, theme, onRefresh, ref
     setFilterYear("");
     setFilterMonth("");
     setFilterActivity("");
-    setFilterBarangay("");
+    setFilterBarangays([]);
     setFilterDetails("");
     setFilterName("");
   }
@@ -211,16 +225,48 @@ export default function SheetView({ events, onEdit, onAdd, theme, onRefresh, ref
         {(teams.length > 0 || barangays.length > 0) && (
           <div className="filter-group">
             <label>Barangay</label>
-            <select
-              value={filterBarangay}
-              onChange={(e) => setFilterBarangay(e.target.value)}
-              className="filter-input"
-            >
-              <option value="">All Barangays</option>
-              {(teams.length > 0 ? teams : barangays).map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </select>
+            <div className="brgy-wrap" ref={brgyRef}>
+              <button
+                type="button"
+                className="filter-input brgy-btn"
+                onClick={() => setBrgyOpen((o) => !o)}
+              >
+                <span className="brgy-btn-label">
+                  {filterBarangays.length === 0
+                    ? "All Barangays"
+                    : filterBarangays.length === 1
+                    ? (((teams.length > 0 ? teams : barangays).find((t) => t.id === filterBarangays[0]) || {}).name || "1 Barangay")
+                    : `${filterBarangays.length} Barangays`}
+                </span>
+                <span className="brgy-caret">▾</span>
+              </button>
+              {brgyOpen && (
+                <div className="brgy-pop">
+                  {(teams.length > 0 ? teams : barangays).map((t) => {
+                    const checked = filterBarangays.includes(t.id);
+                    return (
+                      <label key={t.id} className="brgy-opt">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setFilterBarangays((prev) =>
+                              prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id]
+                            )
+                          }
+                        />
+                        <span>{t.name}</span>
+                      </label>
+                    );
+                  })}
+                  {filterBarangays.length > 0 && (
+                    <button type="button" className="brgy-clear" onClick={() => setFilterBarangays([])}>
+                      Clear
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -415,6 +461,38 @@ export default function SheetView({ events, onEdit, onAdd, theme, onRefresh, ref
           width: 100%;
         }
         .filter-input:focus { border-color: #6161ff; }
+
+        .brgy-wrap { position: relative; }
+        .brgy-btn {
+          display: flex; align-items: center; justify-content: space-between; gap: 8px;
+          cursor: pointer; text-align: left; font-family: inherit;
+        }
+        .brgy-btn-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .brgy-caret { font-size: 0.7rem; color: ${dk ? "#8892b0" : "#a0aec0"}; }
+        .brgy-pop {
+          position: absolute; top: calc(100% + 6px); left: 0; z-index: 40;
+          min-width: 100%; max-height: 240px; overflow-y: auto;
+          background: ${dk ? "#131929" : "#ffffff"};
+          border: 1px solid ${dk ? "#2d3354" : "#e2e8f0"};
+          border-radius: 8px; padding: 6px;
+          box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+          display: flex; flex-direction: column; gap: 2px;
+        }
+        .brgy-opt {
+          display: flex; align-items: center; gap: 8px;
+          padding: 6px 8px; border-radius: 6px; cursor: pointer;
+          font-size: 0.85rem; white-space: nowrap;
+          color: ${dk ? "#e2e8f0" : "#1a202c"};
+        }
+        .brgy-opt:hover { background: ${dk ? "#1a2040" : "#f7f9fc"}; }
+        .brgy-opt input { accent-color: #6161ff; margin: 0; }
+        .brgy-clear {
+          margin-top: 4px; background: none; border: none;
+          color: ${dk ? "#fc8181" : "#e53e3e"};
+          cursor: pointer; font-size: 0.78rem; text-align: left;
+          padding: 6px 8px; border-radius: 6px;
+        }
+        .brgy-clear:hover { background: rgba(252,129,129,0.1); }
 
         .search-wrap { position: relative; display: flex; align-items: center; }
         .search-icon { position: absolute; left: 8px; display: flex; align-items: center; pointer-events: none; color: ${dk ? "#4a5568" : "#a0aec0"}; }
